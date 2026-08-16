@@ -301,11 +301,13 @@ Original email:
 
 这是硬规则。
 
-所有 Asana task 和 Google Calendar event 的 References 都使用：
+所有 Asana task，以及所有由本 Workflow 创建或管理的 `[Auto]` Google Calendar event，其 References 都使用：
 
 ```text
 YYYY-MM-DD | "<Original Email Subject>"
 ```
+
+外部 Calendar event（例如配偶、学校、老师、其他家长、第三方系统或 Gmail 自动创建的 event）属于只读对象，不要求写入 References，也不得为了补 References 而修改。
 
 例如：
 
@@ -349,17 +351,27 @@ YYYY-MM-DD | "<Original Email Subject>"
 收到重复 reminder 时：
 
 ```text
-不要新建 task
-不要新建 event
+不要机械新建 task
+不要机械新建 event
 ```
 
-必须：
+必须先判断已有对象的 ownership。
+
+如果是 Asana task 或 `[Auto]` Calendar event：
 
 1. 找到已有对象
 2. 追加 References
 3. 检查是否有任何新信息
 4. 有变化则更新对象
 5. 无变化也必须追加 Reference
+
+如果是外部 Calendar event：
+
+1. 只读，不修改 title / description / time / location / attendees / RSVP / recurrence
+2. 将它作为 semantic dedupe 和家庭日程上下文
+3. 如果邮件信息与外部 event 一致，不创建 duplicate
+4. 如果邮件信息与外部 event 冲突，保留外部 event 原样，并根据风险决定是否创建新的 `[Auto]` event
+5. 冲突必须在处理简报中明确说明
 
 需要比较的信息包括：
 
@@ -577,23 +589,27 @@ Faculty-only meeting
 
 # 15. Calendar Event 标题
 
-统一格式：
+本 Workflow **新建** 的 Calendar event 必须统一使用：
 
 ```text
-<P0/P1/P2> <Child Name> | <School Name> | <Brief Description>
+[Auto] <P0/P1/P2> <Child Name> | <School Name> | <Brief Description>
 ```
 
 例如：
 
 ```text
-P0 Child B | School B | Grade 1 Orientation
+[Auto] P0 Child B | School B | Grade 1 Orientation
 
-P0 Child A | School A | 12:00 Early Dismissal
+[Auto] P0 Child A | School A | 12:00 Early Dismissal
 
-P1 Child B | School B | Picture Day
+[Auto] P1 Child B | School B | Picture Day
 
-P2 Family | School B | School Festival
+[Auto] P2 Family | School B | School Festival
 ```
+
+`[Auto]` 是 ownership marker，表示该 event 由本 Workflow 创建并允许本 Workflow 后续维护。
+
+外部 Calendar event 不得为了格式统一而改名，也不得补 `[Auto]`。
 
 全校活动：
 
@@ -820,6 +836,81 @@ Calendar event 保留
 
 ---
 
+# 18.1 Calendar Ownership 与写入边界
+
+Calendar event 必须先判断 ownership，再决定是否允许写入。
+
+## 18.1.1 `[Auto]` Event
+
+如果 event 标题以：
+
+```text
+[Auto]
+```
+
+开头，则视为本 Workflow 管理的 event。
+
+允许更新 title、description、time、location、Before Event 和 References，但仍然必须先做 semantic deduplication。
+
+## 18.1.2 外部 Event
+
+以下 event 默认属于外部 event：
+
+```text
+配偶或其他家庭成员创建并邀请用户的 event
+学校或老师发送的 Calendar invitation
+其他家长发送的 invitation
+第三方服务创建的 event
+Gmail 自动生成的 Calendar event
+任何没有 [Auto] ownership marker、且不是明确由本 Workflow 创建的 event
+```
+
+这些 event **只读**。
+
+严禁修改：
+
+```text
+title
+description
+start/end time
+location
+attendees
+recurrence
+RSVP 状态
+```
+
+也不得为了统一格式增加 P0/P1/P2、补 References 或“纠正”时间而覆盖 event。
+
+外部 event 可以用于 semantic dedupe、识别已有家庭安排、判断冲突和辅助决定是否需要额外 `[Auto]` event。
+
+## 18.1.3 外部 Event 与邮件信息冲突
+
+如果学校邮件中的时间、地点或要求与外部 event 冲突：
+
+1. 保留外部 event 原样
+2. 不假设外部 event 错了
+3. 以邮件为独立来源判断风险
+4. 如果可能造成接送、缺课、错过评估或其他 P0 风险，可以创建新的 `[Auto] P0 ...` event
+5. `[Auto]` event Description 中明确写出冲突
+6. 最终处理简报中明确报告
+7. 如果仍无法确认，保留相关邮件在 Inbox
+
+## 18.1.4 外部 Duplicate
+
+如果 Calendar 中存在两个或更多语义重复的外部 event：
+
+```text
+不要删除
+不要合并
+不要修改
+```
+
+只在处理简报中指出 duplicate。
+
+除非用户明确要求删除或整理 Calendar。
+
+---
+
 # 19. Calendar 去重规则
 
 创建 Calendar event 前必须搜索个人 Calendar。
@@ -835,25 +926,45 @@ Time
 Location
 ```
 
-如果已有 event：
+然后判断已有 event 的 ownership。
+
+## 19.1 已有 `[Auto]` event
+
+如果已有语义相同的 `[Auto]` event：
 
 ```text
 更新原 event
+不要创建 duplicate
 ```
 
-需要合并：
+可以合并 Brief、Before Event、Links、References、时间、地点和优先级。
+
+## 19.2 已有外部 event
+
+如果已有语义相同的外部 event：
 
 ```text
-Brief
-Before Event
-Links
-References
-时间
-地点
-优先级
+默认不新建 duplicate
+也不修改外部 event
 ```
 
-绝不创建 duplicate。
+外部 event 已经足够承载家庭日程时，只把它视为“已存在”。
+
+如果邮件中存在外部 event 没有表达、但对家庭执行非常关键的信息：
+
+- 优先进入 Asana action
+- 必要时在处理简报中提醒
+- 只有当缺失信息本身需要独立 Calendar 时间块，或存在 P0 风险时，才新增 `[Auto]` event
+
+## 19.3 冲突
+
+如果已有外部 event 与邮件信息明显冲突：
+
+```text
+不修改外部 event
+```
+
+必要时新增独立 `[Auto]` event，并在 Description 和最终简报中说明冲突。
 
 ---
 
@@ -1341,18 +1452,33 @@ pickup instruction
 policy
 ```
 
-必须：
+对于 Asana task 和 `[Auto]` Calendar event：
 
 ```text
 更新已有 task/event
 追加 Reference
 ```
 
-并以最新有效信息作为主信息。
+并以最新有效信息作为主信息。旧邮件仍然保留在 References 中。
 
-旧信息如果已经失效，可以从主 Details / Brief 删除。
+对于外部 Calendar event：
 
-旧邮件仍然保留在 References 中。
+```text
+绝不直接修改
+```
+
+应将新邮件作为独立来源比较。
+
+如果只是信息更完整：
+
+- 更新对应 Asana task
+- 必要时创建或更新 `[Auto]` event
+- 外部 event 保持原样
+
+如果发生冲突：
+
+- 按第 18.1.3 节处理
+- 在简报中报告
 
 ---
 
@@ -1379,6 +1505,7 @@ Dismissal 12:30
 3. 如果仍无法确定，保留 Inbox
 4. 在简报中明确指出冲突
 5. 不要静默覆盖
+6. 如果冲突对象是外部 Calendar event，绝不能修改该 event；必要时另建 `[Auto]` event
 
 ---
 
@@ -1431,7 +1558,9 @@ reopen 原 task
 
 # 35. 已存在 Calendar Event 的重复提醒
 
-同理：
+先判断 event ownership。
+
+## 35.1 `[Auto]` event
 
 ```text
 不新建
@@ -1444,6 +1573,25 @@ reopen 原 task
 ```text
 References 更新
 邮件 Receipt
+```
+
+## 35.2 外部 event
+
+```text
+不新建 duplicate
+不修改外部 event
+```
+
+只检查新邮件是否与 event 一致、是否出现新的 action、是否出现 P0 风险或明显冲突。
+
+如果一致，邮件按正常规则 Receipt / Keep Inbox。
+
+如果冲突：
+
+```text
+保留外部 event 原样
+必要时创建 [Auto] event
+简报中报告冲突
 ```
 
 ---
@@ -1459,19 +1607,23 @@ References 更新
 
 School task 是否同时在 Tracker
 
-每个相关 Event 是否在个人 Google Calendar
+每个相关 Event 是否已被 Calendar 覆盖，或已有外部 event 承载
 
-每个 Calendar title 是否有 P0/P1/P2
+每个本 Workflow 新建的 Calendar title 是否以 `[Auto] P0/P1/P2` 开头
 
-每个 task/event 是否有 References
+是否误改了任何外部 Calendar event
+
+每个 Asana task / `[Auto]` event 是否有 References
 
 Reference 是否 YYYY-MM-DD + Subject
 
-重复提醒是否已经追加 Reference
+重复提醒是否已经更新 Asana / `[Auto]` event 的 Reference
 
 是否存在 duplicate task
 
-是否存在 duplicate event
+是否新建了不必要的 duplicate `[Auto]` event
+
+是否发现外部 duplicate 但错误地删除或修改了它
 
 该 Receipt 的邮件是否已经 Receipt + 移出 Inbox
 
@@ -1497,6 +1649,17 @@ Reference 是否 YYYY-MM-DD + Subject
 再更新
 ```
 
+Calendar 安全边界：
+
+```text
+默认只有 [Auto] event 可写
+没有 [Auto] ownership marker 的既有 event 默认只读
+```
+
+除非用户明确要求修改某个外部 Calendar event，否则不得写入。
+
+删除或合并外部 Calendar event 也必须由用户明确要求。
+
 删除邮件不是本流程的一部分。
 
 默认只：
@@ -1516,20 +1679,58 @@ Keep Inbox
 1. Gmail 是输入和沟通记录，不是 Todo 系统
 2. Action 进入 Asana `School`
 3. 同一个 School task multi-home 到 `Tracker`
-4. Event 进入个人 Google Calendar
-5. 全校且家庭有资格参加的 Event 也进入 Calendar
-6. 每个 Calendar Event 必须有 P0 / P1 / P2
-7. 每个 Action task 必须有 due date
-8. Task 和 Event 都必须有 References
-9. References 必须使用 `YYYY-MM-DD | "Subject"`
-10. 重复 reminder 必须追加 References
-11. 同一事项优先 update，不能 duplicate
-12. Calendar description 必须包含 Before Event
-13. Asana description 必须包含执行细节和 Links
-14. 已完全摄取的低价值邮件加入 `Receipt` 并移出 Inbox
-15. 老师针对孩子的直接沟通默认保留 Inbox
-16. 个性化、高上下文价值邮件默认保留 Inbox
-17. 不确定是否该 Receipt 时，优先保留 Inbox
-18. 与家庭完全无关的 Event 不加入 Calendar，但必须在简报中报告
-19. 每批邮件处理完成后必须输出处理简报
-20. 简报强调增量、结果和风险，不重新制造信息过载
+4. Event 进入个人 Google Calendar，但必须先判断 Calendar ownership
+5. 本 Workflow 新建的 Calendar event 必须以 `[Auto]` 开头
+6. `[Auto]` 后必须包含 P0 / P1 / P2
+7. 没有 `[Auto]` ownership marker 的既有 Calendar event 默认只读
+8. 配偶、学校、老师、其他家长、第三方或 Gmail 创建的 Calendar event 不得修改
+9. 外部 event 可以用于 dedupe、冲突检测和家庭日程上下文
+10. 外部 event 与邮件冲突时不得覆盖；必要时另建 `[Auto]` event 并报告冲突
+11. 外部 duplicate 不删除、不合并、不修改，除非用户明确要求
+12. 全校且家庭有资格参加的 Event 默认应被 Calendar 覆盖，即使是 P2
+13. 每个 Action task 必须有 due date
+14. Asana task 和 `[Auto]` Event 都必须有 References
+15. References 必须使用 `YYYY-MM-DD | "Subject"`
+16. 重复 reminder 必须追加 Asana / `[Auto]` References
+17. 同一事项优先 semantic dedupe，不能机械 duplicate
+18. `[Auto]` Calendar description 必须包含 Before Event
+19. Asana description 必须包含执行细节和 Links
+20. 已完全摄取的低价值邮件加入 `Receipt` 并移出 Inbox
+21. 老师针对孩子的直接沟通默认保留 Inbox
+22. 个性化、高上下文价值邮件默认保留 Inbox
+23. 不确定是否该 Receipt 时，优先保留 Inbox
+24. 与家庭完全无关的 Event 不加入 Calendar，但必须在简报中报告
+25. 每批邮件处理完成后必须输出处理简报
+26. 简报强调增量、结果、冲突和风险，不重新制造信息过载
+
+---
+
+# 39. Calendar Ownership 快速判断
+
+在任何 Calendar write 前，必须执行：
+
+```text
+1. 这是新建 event 吗？
+   Yes -> title 必须 [Auto] P0/P1/P2 ...
+
+2. 这是已有 event 吗？
+   Yes -> title 是否以 [Auto] 开头？
+
+3. [Auto]?
+   Yes -> 可以按 Skill 更新
+   No  -> 默认只读
+
+4. 用户是否明确要求修改这个外部 event？
+   Yes -> 按用户明确指令执行
+   No  -> 不修改
+```
+
+如果无法确定 ownership：
+
+```text
+只读
+```
+
+不得通过 organizer、attendee、Meet link、event 内容或“看起来像用户自己建的”来猜测写权限。
+
+`[Auto]` 是本 Workflow 唯一稳定的 Calendar ownership marker。
